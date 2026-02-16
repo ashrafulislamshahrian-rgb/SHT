@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Assistant Chat</title>
+    <style>
+        /* বেসিক রিসেট ও বডি স্টাইল */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #e9eff1; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        
+        /* মূল চ্যাট কন্টেইনার */
+        .chat-container { width: 100%; max-width: 420px; height: 90vh; max-height: 700px; background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+        
+        /* হেডার */
+        .chat-header { background: #007bff; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        /* লোগোর জায়গা (লোগো পরিবর্তন করা হয়নি) */
+        .logo { width: 40px; height: 40px; background: #fff; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: #007bff; font-weight: bold; font-size: 10px; text-align: center; line-height: 1.2;} 
+        .header-title { font-size: 18px; font-weight: 600; }
+        
+        /* থ্রি-ডট মেনু */
+        .menu-container { position: relative; }
+        .three-dot-btn { background: none; border: none; color: white; font-size: 24px; cursor: pointer; padding: 0 5px; outline: none;}
+        .dropdown-menu { display: none; position: absolute; right: 0; top: 35px; background: white; color: #333; box-shadow: 0 4px 15px rgba(0,0,0,0.15); border-radius: 8px; overflow: hidden; width: 160px; z-index: 20; }
+        .dropdown-menu.active { display: block; }
+        .dropdown-menu a { display: block; padding: 12px 15px; text-decoration: none; color: #333; font-size: 14px; border-bottom: 1px solid #f0f0f0; transition: background 0.2s; }
+        .dropdown-menu a:hover { background: #f8f9fa; color: #007bff; }
+        
+        /* চ্যাট এরিয়া */
+        .chat-box { flex: 1; padding: 20px; overflow-y: auto; background: #f4f7f6; display: flex; flex-direction: column; gap: 15px; scroll-behavior: smooth;}
+        .message { max-width: 85%; padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.5; box-shadow: 0 1px 2px rgba(0,0,0,0.05);}
+        .ai-message { background: #ffffff; color: #333; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #e1e4e8; }
+        .user-message { background: #007bff; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        
+        /* ইনপুট এরিয়া */
+        .input-area { padding: 15px; background: white; border-top: 1px solid #eef0f2; display: flex; align-items: center; gap: 10px; }
+        .icon-btn { background: none; border: none; font-size: 22px; cursor: pointer; color: #6c757d; transition: color 0.2s;}
+        .icon-btn:hover { color: #007bff; }
+        
+        /* লাইভ চ্যাট বাটন (অ্যানিমেটেড) */
+        .live-chat-btn { background: #ff3b30; color: white; border-radius: 50%; width: 40px; height: 40px; flex-shrink: 0; display: flex; justify-content: center; align-items: center; border: none; cursor: pointer; font-size: 18px; animation: pulse 2s infinite; outline: none;}
+        
+        .chat-input { flex: 1; padding: 12px 15px; border: 1px solid #ddd; border-radius: 25px; outline: none; font-size: 15px; background: #f8f9fa; transition: border 0.2s;}
+        .chat-input:focus { border-color: #007bff; background: #fff;}
+        .send-btn { background: #007bff; color: white; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 16px; transition: transform 0.2s;}
+        .send-btn:active { transform: scale(0.95); }
+
+        /* পালস অ্যানিমেশন */
+        @keyframes pulse { 
+            0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4); } 
+            70% { box-shadow: 0 0 0 10px rgba(255, 59, 48, 0); } 
+            100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); } 
+        }
+        
+        /* API বসানোর মোডাল (পপআপ) */
+        .modal-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 30; backdrop-filter: blur(2px);}
+        .modal-content { background: white; padding: 25px; border-radius: 15px; width: 85%; box-shadow: 0 5px 20px rgba(0,0,0,0.2); animation: slideUp 0.3s ease-out;}
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 18px; color: #333; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; }
+        .close-btn:hover { color: #333; }
+        .api-form label { display: block; font-size: 14px; margin-bottom: 8px; color: #555; font-weight: 500;}
+        .api-form select, .api-form input { width: 100%; padding: 12px; margin-bottom: 20px; border: 1px solid #ccc; border-radius: 8px; outline: none; font-size: 14px;}
+        .api-form select:focus, .api-form input:focus { border-color: #007bff; }
+        .save-btn { width: 100%; background: #28a745; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: background 0.2s;}
+        .save-btn:hover { background: #218838; }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <header class="chat-header">
+            <div class="header-left">
+                <div class="logo">Your<br>Logo</div> <div class="header-title">AI Assistant</div>
+            </div>
+            <div class="menu-container">
+                <button class="three-dot-btn" onclick="toggleMenu()">&#8942;</button>
+                <div class="dropdown-menu" id="dropdown">
+                    <a href="#" onclick="openModal()">⚙️ API Settings</a>
+                    <a href="#" onclick="clearChat()">🗑️ Clear Chat</a>
+                </div>
+            </div>
+        </header>
+
+        <div class="chat-box" id="chat-box">
+            <div class="message ai-message">আসসালামু আলাইকুম, আমি আপনার এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কিভাবে সাহায্য করতে পারি?</div>
+        </div>
+
+        <div class="input-area">
+            <button class="icon-btn" title="Add Attachment">&#10011;</button>
+            <button class="live-chat-btn" title="Live Voice Chat">🎤</button>
+            <input type="text" id="user-input" class="chat-input" placeholder="Message AI...">
+            <button id="send-btn" class="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+
+        <div class="modal-overlay" id="api-modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Configure API</h3>
+                    <button class="close-btn" onclick="closeModal()">&times;</button>
+                </div>
+                <div class="api-form">
+                    <label for="api-provider">Choose AI Model:</label>
+                    <select id="api-provider">
+                        <option value="gemini">Google Gemini</option>
+                        <option value="chatgpt">OpenAI ChatGPT</option>
+                    </select>
+
+                    <label for="api-key">Secret API Key:</label>
+                    <input type="password" id="api-key" placeholder="sk-.......">
+
+                    <button class="save-btn" onclick="saveApiKey()">Save Configuration</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // থ্রি ডট মেনু খোলা ও বন্ধ করা
+        function toggleMenu() {
+            document.getElementById('dropdown').classList.toggle('active');
+        }
+
+        // মেনুর বাইরে ক্লিক করলে মেনু বন্ধ হয়ে যাবে
+        document.addEventListener('click', function(event) {
+            const menu = document.querySelector('.menu-container');
+            if (!menu.contains(event.target)) {
+                document.getElementById('dropdown').classList.remove('active');
+            }
+        });
+
+        // API পপআপ খোলা (এবং আগে সেভ করা Key দেখানো)
+        function openModal() {
+            document.getElementById('api-modal').style.display = 'flex';
+            document.getElementById('dropdown').classList.remove('active');
+            
+            const savedProvider = localStorage.getItem('apiProvider');
+            const savedKey = localStorage.getItem('apiKey');
+            if(savedProvider) document.getElementById('api-provider').value = savedProvider;
+            if(savedKey) document.getElementById('api-key').value = savedKey;
+        }
+
+        // API পপআপ বন্ধ করা
+        function closeModal() {
+            document.getElementById('api-modal').style.display = 'none';
+        }
+
+        // API Key সেভ করা
+        function saveApiKey() {
+            const provider = document.getElementById('api-provider').value;
+            const key = document.getElementById('api-key').value;
+            
+            if(key.trim() === "") {
+                alert("দয়া করে একটি বৈধ API Key প্রদান করুন!");
+                return;
+            }
+
+            // ব্রাউজারের লোকাল স্টোরেজে Key সেভ করা হচ্ছে যেন রিলোড দিলেও থাকে
+            localStorage.setItem('apiProvider', provider);
+            localStorage.setItem('apiKey', key.trim());
+            alert("✅ API Key সফলভাবে সেভ হয়েছে!");
+            closeModal();
+        }
+
+        // চ্যাট ক্লিয়ার করা
+        function clearChat() {
+            const chatBox = document.getElementById('chat-box');
+            chatBox.innerHTML = '<div class="message ai-message">আসসালামু আলাইকুম, আমি আপনার এআই অ্যাসিস্ট্যান্ট। আমি আপনাকে কিভাবে সাহায্য করতে পারি?</div>';
+            document.getElementById('dropdown').classList.remove('active');
+        }
+
+        // মেসেজ পাঠানোর ফাংশন
+        function sendMessage() {
+            const inputField = document.getElementById('user-input');
+            const messageText = inputField.value.trim();
+            const chatBox = document.getElementById('chat-box');
+
+            if (messageText !== "") {
+                // ইউজারের মেসেজ স্ক্রিনে দেখানো
+                const userMsgDiv = document.createElement('div');
+                userMsgDiv.className = 'message user-message';
+                userMsgDiv.textContent = messageText;
+                chatBox.appendChild(userMsgDiv);
+                
+                inputField.value = "";
+                chatBox.scrollTop = chatBox.scrollHeight;
+
+                // ডেমো এআই রিপ্লাই (এখানে পরে আসল API কল যুক্ত হবে)
+                setTimeout(() => {
+                    const aiMsgDiv = document.createElement('div');
+                    aiMsgDiv.className = 'message ai-message';
+                    
+                    const hasKey = localStorage.getItem('apiKey');
+                    if(hasKey) {
+                        aiMsgDiv.textContent = "আপনার API Key সেট করা আছে। আসল API কল করার কোড যুক্ত করলে আমি উত্তর দিতে পারব।";
+                    } else {
+                        aiMsgDiv.textContent = "আপনার কোনো API Key সেট করা নেই। দয়া করে থ্রি-ডট মেনু থেকে API Key যুক্ত করুন।";
+                    }
+                    
+                    chatBox.appendChild(aiMsgDiv);
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }, 800);
+            }
+        }
+
+        // এন্টার (Enter) চাপলে মেসেজ সেন্ড হবে
+        document.getElementById('user-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
